@@ -15,12 +15,16 @@ import { getRozaForDate, setRozaStatus, getRozaRange } from '../db/queries';
 import {
   getToday,
   formatDate,
+  formatDateBangla,
   addDays,
   subtractDays,
   getStartOfMonth,
 } from '../utils/dateHelpers';
+import { useApp } from '../context/AppContext';
+import { t, toBanglaNum } from '../constants/i18n';
 
 export default function RozaTracker() {
+  const { language } = useApp();
   const [selectedDate, setSelectedDate] = useState(getToday());
   const [currentStatus, setCurrentStatus] = useState('none');
   const [monthStats, setMonthStats] = useState({ fasting: 0, total: 0 });
@@ -88,9 +92,11 @@ export default function RozaTracker() {
           <MaterialCommunityIcons name="chevron-left" size={24} color={Colors.textSecondary} />
         </TouchableOpacity>
         <View style={styles.dateCenter}>
-          <Text style={styles.dateText}>{formatDate(selectedDate, 'ddd, D MMM YYYY')}</Text>
+          <Text style={styles.dateText}>
+            {language === 'bn' ? formatDateBangla(selectedDate) : formatDate(selectedDate, 'ddd, D MMM YYYY')}
+          </Text>
           {selectedDate === getToday() && (
-            <Text style={styles.todayBadge}>Today</Text>
+            <Text style={styles.todayBadge}>{t('today', language)}</Text>
           )}
         </View>
         <TouchableOpacity
@@ -114,14 +120,14 @@ export default function RozaTracker() {
           strokeWidth={12}
           color={Colors.primary}
         >
-          <Text style={styles.ringCount}>{monthStats.fasting}</Text>
-          <Text style={styles.ringLabel}>of {monthStats.total} days</Text>
+          <Text style={styles.ringCount}>{language === 'bn' ? toBanglaNum(monthStats.fasting) : monthStats.fasting}</Text>
+          <Text style={styles.ringLabel}>{t('of', language)} {language === 'bn' ? toBanglaNum(monthStats.total) : monthStats.total} {t('daysStreak', language)}</Text>
         </ProgressRing>
       </View>
 
       {/* Current Status */}
       <Card style={styles.statusCard}>
-        <Text style={styles.statusTitle}>Today's Status</Text>
+        <Text style={styles.statusTitle}>{t('todayStatus', language)}</Text>
         <View style={styles.statusBadge}>
           <MaterialCommunityIcons
             name={ROZA_STATUS[currentStatus]?.icon || 'circle-outline'}
@@ -134,13 +140,16 @@ export default function RozaTracker() {
               { color: ROZA_STATUS[currentStatus]?.color || Colors.textMuted },
             ]}
           >
-            {ROZA_STATUS[currentStatus]?.label || 'Not Set'}
+            {currentStatus === 'fasting' ? t('fasting', language)
+              : currentStatus === 'not_fasting' ? t('notFasting', language)
+              : currentStatus === 'exempt' ? t('exemptIll', language)
+              : t('notSet', language)}
           </Text>
         </View>
       </Card>
 
       {/* Status Options */}
-      <Text style={styles.sectionTitle}>Mark Today</Text>
+      <Text style={styles.sectionTitle}>{t('markToday', language)}</Text>
       <View style={styles.optionsGrid}>
         {Object.entries(ROZA_STATUS)
           .filter(([key]) => key !== 'none')
@@ -166,7 +175,10 @@ export default function RozaTracker() {
                   currentStatus === key && { color: config.color, fontWeight: '600' },
                 ]}
               >
-                {config.label}
+                {key === 'fasting' ? t('fasting', language)
+                  : key === 'not_fasting' ? t('notFasting', language)
+                  : key === 'exempt' ? t('exemptIll', language)
+                  : config.label}
               </Text>
             </TouchableOpacity>
           ))}

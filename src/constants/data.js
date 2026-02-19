@@ -1,32 +1,37 @@
 export const DEFAULT_DHIKR = [
   {
     name: 'SubhanAllah',
+    nameKey: 'dhikrSubhanAllah',
     arabic: 'سُبْحَانَ ٱللَّهِ',
-    meaning: 'Glory be to Allah',
+    meaningKey: 'meaningSubhanAllah',
     goal: 33,
   },
   {
     name: 'Alhamdulillah',
+    nameKey: 'dhikrAlhamdulillah',
     arabic: 'ٱلْحَمْدُ لِلَّهِ',
-    meaning: 'All praise is due to Allah',
+    meaningKey: 'meaningAlhamdulillah',
     goal: 33,
   },
   {
     name: 'Allahu Akbar',
+    nameKey: 'dhikrAllahuAkbar',
     arabic: 'ٱللَّهُ أَكْبَرُ',
-    meaning: 'Allah is the Greatest',
+    meaningKey: 'meaningAllahuAkbar',
     goal: 33,
   },
   {
     name: 'La ilaha illallah',
+    nameKey: 'dhikrLaIlaha',
     arabic: 'لَا إِلَٰهَ إِلَّا ٱللَّهُ',
-    meaning: 'There is no god but Allah',
+    meaningKey: 'meaningLaIlaha',
     goal: 33,
   },
   {
     name: 'Astaghfirullah',
+    nameKey: 'dhikrAstaghfirullah',
     arabic: 'أَسْتَغْفِرُ ٱللَّهَ',
-    meaning: 'I seek forgiveness from Allah',
+    meaningKey: 'meaningAstaghfirullah',
     goal: 33,
   },
 ];

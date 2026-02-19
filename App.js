@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { View, Text, StyleSheet, ActivityIndicator, LogBox } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AppProvider, useApp } from './src/context/AppContext';
 import AppNavigator from './src/navigation/AppNavigator';
+import OnboardingScreen from './src/screens/OnboardingScreen';
 import { Colors } from './src/constants/theme';
 
 // Suppress known Expo Go limitations
@@ -14,15 +15,31 @@ LogBox.ignoreLogs([
 ]);
 
 function AppContent() {
-  const { isReady } = useApp();
+  const { isReady, onboardingComplete, updateSetting } = useApp();
+  const [showOnboarding, setShowOnboarding] = useState(null);
 
-  if (!isReady) {
+  useEffect(() => {
+    if (isReady) {
+      setShowOnboarding(!onboardingComplete);
+    }
+  }, [isReady, onboardingComplete]);
+
+  if (!isReady || showOnboarding === null) {
     return (
       <View style={styles.loadingContainer}>
         <Text style={styles.loadingTitle}>﷽</Text>
         <Text style={styles.loadingName}>Barakah</Text>
         <ActivityIndicator size="small" color={Colors.primary} style={styles.spinner} />
       </View>
+    );
+  }
+
+  if (showOnboarding) {
+    return (
+      <OnboardingScreen
+        onComplete={() => setShowOnboarding(false)}
+        updateSetting={updateSetting}
+      />
     );
   }
 

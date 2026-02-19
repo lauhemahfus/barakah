@@ -15,9 +15,12 @@ import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
 import { Colors, Spacing, BorderRadius, Shadows } from '../constants/theme';
 import { getQuranForDate, addQuranEntry, deleteQuranEntry } from '../db/queries';
-import { getToday, formatDate, addDays, subtractDays } from '../utils/dateHelpers';
+import { getToday, formatDate, formatDateBangla, addDays, subtractDays } from '../utils/dateHelpers';
+import { useApp } from '../context/AppContext';
+import { t, toBanglaNum } from '../constants/i18n';
 
 export default function QuranTracker() {
+  const { language } = useApp();
   const [selectedDate, setSelectedDate] = useState(getToday());
   const [entries, setEntries] = useState([]);
   const [showForm, setShowForm] = useState(false);
@@ -43,7 +46,7 @@ export default function QuranTracker() {
 
   const handleAdd = useCallback(async () => {
     if (!surahStart.trim() || !ayatStart.trim()) {
-      Alert.alert('Missing Info', 'Please enter at least the starting Surah and Ayat.');
+      Alert.alert(t('missingInfo', language), t('enterSurahAyat', language));
       return;
     }
 
@@ -67,10 +70,10 @@ export default function QuranTracker() {
 
   const handleDelete = useCallback(
     async (id) => {
-      Alert.alert('Delete Entry', 'Remove this Quran reading entry?', [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert(t('deleteEntry', language), t('removeQuranEntry', language), [
+        { text: t('cancel', language), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('delete', language),
           style: 'destructive',
           onPress: async () => {
             await deleteQuranEntry(id);
@@ -93,7 +96,7 @@ export default function QuranTracker() {
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
         style={styles.container}
@@ -107,9 +110,11 @@ export default function QuranTracker() {
             <MaterialCommunityIcons name="chevron-left" size={24} color={Colors.textSecondary} />
           </TouchableOpacity>
           <View style={styles.dateCenter}>
-            <Text style={styles.dateText}>{formatDate(selectedDate, 'ddd, D MMM YYYY')}</Text>
+            <Text style={styles.dateText}>
+              {language === 'bn' ? formatDateBangla(selectedDate) : formatDate(selectedDate, 'ddd, D MMM YYYY')}
+            </Text>
             {selectedDate === getToday() && (
-              <Text style={styles.todayBadge}>Today</Text>
+              <Text style={styles.todayBadge}>{t('today', language)}</Text>
             )}
           </View>
           <TouchableOpacity
@@ -129,7 +134,7 @@ export default function QuranTracker() {
         <View style={styles.entryCount}>
           <MaterialCommunityIcons name="book-open-variant" size={18} color={Colors.primary} />
           <Text style={styles.entryCountText}>
-            {entries.length} {entries.length === 1 ? 'entry' : 'entries'} today
+            {language === 'bn' ? toBanglaNum(entries.length) : entries.length} {entries.length === 1 ? t('entry', language) : t('entries', language)} {t('todayEntries', language)}
           </Text>
         </View>
 
@@ -141,24 +146,24 @@ export default function QuranTracker() {
             style={styles.addButton}
           >
             <MaterialCommunityIcons name="plus" size={20} color={Colors.white} />
-            <Text style={styles.addButtonText}>Log Quran Reading</Text>
+            <Text style={styles.addButtonText}>{t('logQuranReading', language)}</Text>
           </TouchableOpacity>
         ) : (
           <Card style={styles.formCard}>
-            <Text style={styles.formTitle}>Log Reading</Text>
+            <Text style={styles.formTitle}>{t('logReading', language)}</Text>
 
-            <Text style={styles.inputLabel}>From</Text>
+            <Text style={styles.inputLabel}>{t('from', language)}</Text>
             <View style={styles.inputRow}>
               <TextInput
                 style={[styles.input, styles.inputFlex]}
-                placeholder="Surah name/number"
+                placeholder={t('surahNameNumber', language)}
                 placeholderTextColor={Colors.textMuted}
                 value={surahStart}
                 onChangeText={setSurahStart}
               />
               <TextInput
                 style={[styles.input, styles.inputSmall]}
-                placeholder="Ayat"
+                placeholder={t('ayat', language)}
                 placeholderTextColor={Colors.textMuted}
                 value={ayatStart}
                 onChangeText={setAyatStart}
@@ -166,18 +171,18 @@ export default function QuranTracker() {
               />
             </View>
 
-            <Text style={styles.inputLabel}>To</Text>
+            <Text style={styles.inputLabel}>{t('to', language)}</Text>
             <View style={styles.inputRow}>
               <TextInput
                 style={[styles.input, styles.inputFlex]}
-                placeholder="Surah name/number"
+                placeholder={t('surahNameNumber', language)}
                 placeholderTextColor={Colors.textMuted}
                 value={surahEnd}
                 onChangeText={setSurahEnd}
               />
               <TextInput
                 style={[styles.input, styles.inputSmall]}
-                placeholder="Ayat"
+                placeholder={t('ayat', language)}
                 placeholderTextColor={Colors.textMuted}
                 value={ayatEnd}
                 onChangeText={setAyatEnd}
@@ -187,7 +192,7 @@ export default function QuranTracker() {
 
             <TextInput
               style={[styles.input, styles.notesInput]}
-              placeholder="Notes (optional)"
+              placeholder={t('notesOptional', language)}
               placeholderTextColor={Colors.textMuted}
               value={notes}
               onChangeText={setNotes}
@@ -199,14 +204,14 @@ export default function QuranTracker() {
                 onPress={() => setShowForm(false)}
                 style={styles.cancelButton}
               >
-                <Text style={styles.cancelText}>Cancel</Text>
+                <Text style={styles.cancelText}>{t('cancel', language)}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleAdd}
                 activeOpacity={0.7}
                 style={styles.saveButton}
               >
-                <Text style={styles.saveText}>Save</Text>
+                <Text style={styles.saveText}>{t('save', language)}</Text>
               </TouchableOpacity>
             </View>
           </Card>
@@ -216,8 +221,8 @@ export default function QuranTracker() {
         {entries.length === 0 && !showForm ? (
           <EmptyState
             icon="book-open-page-variant-outline"
-            title="No readings logged"
-            subtitle="Tap the button above to log your Quran reading for today"
+            title={t('noReadingsLogged', language)}
+            subtitle={t('tapToLogReading', language)}
           />
         ) : (
           entries.map((entry) => (
@@ -350,7 +355,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm + 2,
     fontSize: 14,
     color: Colors.textPrimary,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: Colors.divider,
   },
   inputFlex: {

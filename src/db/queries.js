@@ -1,4 +1,5 @@
 import { getDatabase } from './database';
+import dayjs from 'dayjs';
 
 // ─── SETTINGS ────────────────────────────────────────────
 
@@ -88,11 +89,33 @@ export async function toggleExtraPrayer(date, field) {
   } else {
     const tarawih = field === 'tarawih' ? 1 : 0;
     const tahajjud = field === 'tahajjud' ? 1 : 0;
+    const nafl = field === 'nafl' ? 1 : 0;
     await db.runAsync(
-      'INSERT INTO extra_prayers (date, tarawih, tahajjud) VALUES (?, ?, ?)',
-      [date, tarawih, tahajjud]
+      'INSERT INTO extra_prayers (date, tarawih, tahajjud, nafl) VALUES (?, ?, ?, ?)',
+      [date, tarawih, tahajjud, nafl]
     );
     return 1;
+  }
+}
+
+export async function updateExtraPrayerRakats(date, field, rakats) {
+  const db = await getDatabase();
+  const existing = await db.getFirstAsync(
+    'SELECT * FROM extra_prayers WHERE date = ?',
+    [date]
+  );
+  if (existing) {
+    await db.runAsync(
+      `UPDATE extra_prayers SET ${field} = ? WHERE date = ?`,
+      [rakats, date]
+    );
+  } else {
+    const values = { tarawih: 0, tahajjud: 0, nafl: 0, tarawih_rakats: 0, tahajjud_rakats: 0, nafl_rakats: 0 };
+    values[field] = rakats;
+    await db.runAsync(
+      'INSERT INTO extra_prayers (date, tarawih, tahajjud, nafl, tarawih_rakats, tahajjud_rakats, nafl_rakats) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [date, values.tarawih, values.tahajjud, values.nafl, values.tarawih_rakats, values.tahajjud_rakats, values.nafl_rakats]
+    );
   }
 }
 
@@ -213,12 +236,68 @@ export async function updateDhikrGoal(date, dhikrName, goal) {
   );
 }
 
+// ─── STREAK CALCULATION ──────────────────────────────────
+
+export async function getSalahStreak() {
+  const db = await getDatabase();
+  // Get all dates where all 5 fard prayers were prayed, ordered descending
+  const rows = await db.getAllAsync(
+    `SELECT date, SUM(fard) as fardCount FROM salah_log 
+     GROUP BY date HAVING fardCount = 5 ORDER BY date DESC`
+  );
+  
+  if (rows.length === 0) return { current: 0, best: 0 };
+  
+  // Calculate current streak (consecutive days ending today or yesterday)
+  const todayStr = dayjs().format('YYYY-MM-DD');
+  const yesterdayStr = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
+  
+  let currentStreak = 0;
+  let bestStreak = 0;
+  let tempStreak = 0;
+  
+  // Check if streak starts from today or yesterday
+  if (rows.length > 0 && (rows[0].date === todayStr || rows[0].date === yesterdayStr)) {
+    let prevDate = null;
+    for (const row of rows) {
+      if (prevDate === null) {
+        tempStreak = 1;
+      } else {
+        const diffDays = dayjs(prevDate).diff(dayjs(row.date), 'day');
+        if (diffDays === 1) {
+          tempStreak++;
+        } else {
+          break;
+        }
+      }
+      prevDate = row.date;
+    }
+    currentStreak = tempStreak;
+  }
+  
+  // Calculate best streak
+  tempStreak = 1;
+  bestStreak = 1;
+  for (let i = 1; i < rows.length; i++) {
+    const diffDays = dayjs(rows[i - 1].date).diff(dayjs(rows[i].date), 'day');
+    if (diffDays === 1) {
+      tempStreak++;
+      bestStreak = Math.max(bestStreak, tempStreak);
+    } else {
+      tempStreak = 1;
+    }
+  }
+  bestStreak = Math.max(bestStreak, currentStreak);
+  
+  return { current: currentStreak, best: bestStreak };
+}
+
 // ─── STATS QUERIES ───────────────────────────────────────
 
 export async function getSalahStats(startDate, endDate) {
   const db = await getDatabase();
   const total = await db.getFirstAsync(
-    'SELECT COUNT(*) as total, SUM(fard) as fardDone, SUM(sunnah) as sunnahDone FROM salah_log WHERE date >= ? AND date <= ?',
+    'SELECT COUNT(*) as total, SUM(fard) as fardDone, SUM(sunnah_before) + SUM(sunnah_after) as sunnahDone FROM salah_log WHERE date >= ? AND date <= ?',
     [startDate, endDate]
   );
   return total;
@@ -302,8 +381,8 @@ export async function importAllData(data) {
   if (data.extra_prayers?.length) {
     for (const row of data.extra_prayers) {
       await db.runAsync(
-        'INSERT INTO extra_prayers (date, tarawih, tahajjud) VALUES (?, ?, ?)',
-        [row.date, row.tarawih, row.tahajjud]
+        'INSERT INTO extra_prayers (date, tarawih, tahajjud, tarawih_rakats, tahajjud_rakats, nafl, nafl_rakats) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [row.date, row.tarawih, row.tahajjud, row.tarawih_rakats || 0, row.tahajjud_rakats || 0, row.nafl || 0, row.nafl_rakats || 0]
       );
     }
   }

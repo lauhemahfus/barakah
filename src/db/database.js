@@ -28,6 +28,10 @@ async function runMigrations(database) {
       date TEXT NOT NULL,
       tarawih INTEGER DEFAULT 0,
       tahajjud INTEGER DEFAULT 0,
+      tarawih_rakats INTEGER DEFAULT 0,
+      tahajjud_rakats INTEGER DEFAULT 0,
+      nafl INTEGER DEFAULT 0,
+      nafl_rakats INTEGER DEFAULT 0,
       UNIQUE(date)
     );
 
@@ -78,6 +82,27 @@ async function runMigrations(database) {
     }
   } catch (e) {
     console.warn('Migration warning:', e);
+  }
+
+  // Migration: add new columns to extra_prayers for rakat tracking and nafl
+  try {
+    const extraInfo = await database.getAllAsync("PRAGMA table_info(extra_prayers)");
+    const extraColumns = extraInfo.map(c => c.name);
+
+    if (!extraColumns.includes('tarawih_rakats')) {
+      await database.execAsync('ALTER TABLE extra_prayers ADD COLUMN tarawih_rakats INTEGER DEFAULT 0');
+    }
+    if (!extraColumns.includes('tahajjud_rakats')) {
+      await database.execAsync('ALTER TABLE extra_prayers ADD COLUMN tahajjud_rakats INTEGER DEFAULT 0');
+    }
+    if (!extraColumns.includes('nafl')) {
+      await database.execAsync('ALTER TABLE extra_prayers ADD COLUMN nafl INTEGER DEFAULT 0');
+    }
+    if (!extraColumns.includes('nafl_rakats')) {
+      await database.execAsync('ALTER TABLE extra_prayers ADD COLUMN nafl_rakats INTEGER DEFAULT 0');
+    }
+  } catch (e) {
+    console.warn('Extra prayers migration warning:', e);
   }
 }
 

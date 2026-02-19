@@ -5,11 +5,13 @@ import SalahTracker from './SalahTracker';
 import RozaTracker from './RozaTracker';
 import QuranTracker from './QuranTracker';
 import { Colors, Spacing } from '../constants/theme';
-
-const TABS = ['Salah', 'Quran', 'Roza'];
+import { useApp } from '../context/AppContext';
+import { t } from '../constants/i18n';
 
 export default function TrackerScreen() {
+  const { language } = useApp();
   const [activeTab, setActiveTab] = useState(0);
+  const TABS = [t('salah', language), t('quran', language), t('roza', language)];
 
   return (
     <View style={styles.container}>

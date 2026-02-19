@@ -1,22 +1,26 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import * as Location from 'expo-location';
 import { PrayerTimes, Coordinates, CalculationMethod, Madhab } from 'adhan';
 import { getAllSettings, setSetting } from '../db/queries';
 import { DEFAULT_SETTINGS } from '../constants/prayerMethods';
 import { getDatabase } from '../db/database';
 import { requestNotificationPermissions, schedulePrayerNotifications } from '../utils/notifications';
+import { setHijriAdjustment } from '../utils/dateHelpers';
 
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
   const [isReady, setIsReady] = useState(false);
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [language, setLanguage] = useState('en');
   const [location, setLocation] = useState({
     latitude: parseFloat(DEFAULT_SETTINGS.latitude),
     longitude: parseFloat(DEFAULT_SETTINGS.longitude),
     name: DEFAULT_SETTINGS.locationName,
   });
   const [prayerTimes, setPrayerTimes] = useState(null);
+  const refreshIntervalRef = useRef(null);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -24,6 +28,21 @@ export function AppProvider({ children }) {
       const stored = await getAllSettings();
       const merged = { ...DEFAULT_SETTINGS, ...stored };
       setSettings(merged);
+
+      // Load language
+      if (stored.language) {
+        setLanguage(stored.language);
+      }
+
+      // Check onboarding state
+      if (stored.onboardingComplete === 'true') {
+        setOnboardingComplete(true);
+      }
+
+      // Load hijri adjustment
+      if (stored.hijriAdjustment) {
+        setHijriAdjustment(parseInt(stored.hijriAdjustment) || 0);
+      }
 
       if (stored.latitude && stored.longitude) {
         setLocation({
@@ -40,6 +59,15 @@ export function AppProvider({ children }) {
   const updateSetting = useCallback(async (key, value) => {
     await setSetting(key, value);
     setSettings((prev) => ({ ...prev, [key]: value }));
+    if (key === 'language') {
+      setLanguage(value);
+    }
+    if (key === 'hijriAdjustment') {
+      setHijriAdjustment(parseInt(value) || 0);
+    }
+    if (key === 'onboardingComplete') {
+      setOnboardingComplete(value === 'true');
+    }
   }, []);
 
   const fetchLocation = useCallback(async () => {
@@ -165,8 +193,24 @@ export function AppProvider({ children }) {
     }
   }, [isReady]);
 
+  // Auto-refresh prayer times every minute to keep current/next prayer updated
+  useEffect(() => {
+    if (!isReady) return;
+    
+    refreshIntervalRef.current = setInterval(() => {
+      calculateAndSet();
+    }, 60000); // Refresh every 60 seconds
+
+    return () => {
+      if (refreshIntervalRef.current) {
+        clearInterval(refreshIntervalRef.current);
+      }
+    };
+  }, [isReady, calculateAndSet]);
+
   const value = {
     isReady,
+    onboardingComplete,
     settings,
     updateSetting,
     location,
@@ -174,6 +218,7 @@ export function AppProvider({ children }) {
     prayerTimes,
     calculatePrayerTimes,
     refreshPrayerTimes: calculateAndSet,
+    language,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -9,6 +9,8 @@ import {
   Alert,
   Vibration,
   Animated,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import ProgressRing from '../components/ProgressRing';
@@ -21,10 +23,13 @@ import {
   resetDhikr,
 } from '../db/queries';
 import { getToday } from '../utils/dateHelpers';
+import { useApp } from '../context/AppContext';
+import { t, toBanglaNum } from '../constants/i18n';
 
-const FREE_COUNTER = { name: 'Free Counter', arabic: '', meaning: 'Plain counter with no goal', goal: 0 };
+const FREE_COUNTER = { name: 'freeCounter', isFreeCounter: true, arabic: '', meaningKey: 'plainCounter', goal: 0 };
 
 export default function DhikrScreen() {
+  const { language } = useApp();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [dhikrList, setDhikrList] = useState([FREE_COUNTER, ...DEFAULT_DHIKR]);
   const [counts, setCounts] = useState({});
@@ -87,10 +92,10 @@ export default function DhikrScreen() {
 
   const handleReset = useCallback(async () => {
     if (!selected) return;
-    Alert.alert('Reset Counter', `Reset ${selected.name} counter to 0?`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('resetCounter', language), t('resetCounterConfirm', language, { name: selected.isFreeCounter ? t('freeCounter', language) : selected.name }), [
+      { text: t('cancel', language), style: 'cancel' },
       {
-        text: 'Reset',
+        text: t('reset', language),
         style: 'destructive',
         onPress: async () => {
           await resetDhikr(today, selected.name);
@@ -102,13 +107,13 @@ export default function DhikrScreen() {
 
   const handleAddCustom = useCallback(() => {
     if (!customName.trim()) {
-      Alert.alert('Missing Name', 'Please enter a dhikr name.');
+      Alert.alert(t('missingName', language), t('enterDhikrName', language));
       return;
     }
     const goal = parseInt(customGoal) || 0;
     setDhikrList((prev) => [
       ...prev,
-      { name: customName.trim(), arabic: '', meaning: 'Custom dhikr', goal },
+      { name: customName.trim(), arabic: '', meaningKey: 'customDhikr', goal },
     ]);
     setSelectedIndex(dhikrList.length);
     setCustomName('');
@@ -134,19 +139,26 @@ export default function DhikrScreen() {
   }, [editingGoalIndex, editGoalValue]);
 
   return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
       {/* Current Dhikr Info — shown above the counter */}
-      {selected && selected.name !== 'Free Counter' && (
+      {selected && !selected.isFreeCounter && (
         <Card style={styles.dhikrInfoCard}>
           {selected.arabic ? (
             <Text style={styles.arabic}>{selected.arabic}</Text>
           ) : null}
-          <Text style={styles.dhikrName}>{selected.name}</Text>
-          <Text style={styles.dhikrMeaning}>{selected.meaning}</Text>
+          <Text style={styles.dhikrName}>
+            {selected.nameKey ? t(selected.nameKey, language) : selected.name}
+          </Text>
+          <Text style={styles.dhikrMeaning}>{t(selected.meaningKey || 'customDhikr', language)}</Text>
         </Card>
       )}
 
@@ -165,9 +177,9 @@ export default function DhikrScreen() {
                 activeOpacity={0.85}
                 style={styles.counterCircle}
               >
-                <Text style={styles.counterCount}>{currentCount}</Text>
-                <Text style={styles.counterGoal}>/ {currentGoal}</Text>
-                <Text style={styles.tapHint}>TAP TO COUNT</Text>
+                <Text style={styles.counterCount}>{language === 'bn' ? toBanglaNum(currentCount) : currentCount}</Text>
+                <Text style={styles.counterGoal}>/ {language === 'bn' ? toBanglaNum(currentGoal) : currentGoal}</Text>
+                <Text style={styles.tapHint}>{t('tapToCount', language)}</Text>
               </TouchableOpacity>
             </Animated.View>
           </ProgressRing>
@@ -178,8 +190,8 @@ export default function DhikrScreen() {
               activeOpacity={0.85}
               style={styles.freeCounterCircle}
             >
-              <Text style={styles.freeCounterCount}>{currentCount}</Text>
-              <Text style={styles.tapHint}>TAP TO COUNT</Text>
+              <Text style={styles.freeCounterCount}>{language === 'bn' ? toBanglaNum(currentCount) : currentCount}</Text>
+              <Text style={styles.tapHint}>{t('tapToCount', language)}</Text>
             </TouchableOpacity>
           </Animated.View>
         )}
@@ -187,7 +199,7 @@ export default function DhikrScreen() {
         {hasGoal && currentCount >= currentGoal && (
           <View style={styles.completedBadge}>
             <MaterialCommunityIcons name="check-circle" size={16} color={Colors.success} />
-            <Text style={styles.completedText}>Goal reached! MashaAllah</Text>
+            <Text style={styles.completedText}>{t('goalReached', language)}</Text>
           </View>
         )}
       </View>
@@ -199,11 +211,11 @@ export default function DhikrScreen() {
         activeOpacity={0.7}
       >
         <MaterialCommunityIcons name="restart" size={18} color={Colors.textMuted} />
-        <Text style={styles.resetText}>Reset Counter</Text>
+        <Text style={styles.resetText}>{t('resetCounter', language)}</Text>
       </TouchableOpacity>
 
       {/* Dhikr Selector */}
-      <Text style={styles.sectionTitle}>Choose Dhikr</Text>
+      <Text style={styles.sectionTitle}>{t('chooseDhikr', language)}</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -251,7 +263,7 @@ export default function DhikrScreen() {
                 ]}
                 numberOfLines={1}
               >
-                {dhikr.name}
+                {dhikr.isFreeCounter ? t('freeCounter', language) : (dhikr.nameKey ? t(dhikr.nameKey, language) : dhikr.name)}
               </Text>
               <Text
                 style={[
@@ -259,7 +271,9 @@ export default function DhikrScreen() {
                   isActive && styles.dhikrChipCountActive,
                 ]}
               >
-                {isFree ? count : `${count}/${dhikr.goal}`}
+                {isFree
+                  ? (language === 'bn' ? toBanglaNum(count) : count)
+                  : `${language === 'bn' ? toBanglaNum(count) : count}/${language === 'bn' ? toBanglaNum(dhikr.goal) : dhikr.goal}`}
               </Text>
             </TouchableOpacity>
           );
@@ -270,11 +284,11 @@ export default function DhikrScreen() {
       {editingGoalIndex !== null && (
         <Card style={styles.editGoalCard}>
           <Text style={styles.editGoalTitle}>
-            Set Goal for {dhikrList[editingGoalIndex]?.name}
+            {t('setGoalFor', language)} {dhikrList[editingGoalIndex]?.isFreeCounter ? t('freeCounter', language) : dhikrList[editingGoalIndex]?.name}
           </Text>
           <TextInput
             style={styles.customInput}
-            placeholder="Goal (0 for no goal)"
+            placeholder={t('goalNoGoal', language)}
             placeholderTextColor={Colors.textMuted}
             value={editGoalValue}
             onChangeText={setEditGoalValue}
@@ -284,10 +298,10 @@ export default function DhikrScreen() {
           />
           <View style={styles.customActions}>
             <TouchableOpacity onPress={() => setEditingGoalIndex(null)}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{t('cancel', language)}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={handleSaveGoal} style={styles.addBtn}>
-              <Text style={styles.addBtnText}>Save</Text>
+              <Text style={styles.addBtnText}>{t('save', language)}</Text>
             </TouchableOpacity>
           </View>
         </Card>
@@ -301,13 +315,13 @@ export default function DhikrScreen() {
           activeOpacity={0.7}
         >
           <MaterialCommunityIcons name="plus" size={16} color={Colors.primary} />
-          <Text style={styles.addCustomText}>Add Custom Dhikr</Text>
+          <Text style={styles.addCustomText}>{t('addCustomDhikr', language)}</Text>
         </TouchableOpacity>
       ) : (
         <Card style={styles.customForm}>
           <TextInput
             style={styles.customInput}
-            placeholder="Dhikr name"
+            placeholder={t('dhikrName', language)}
             placeholderTextColor={Colors.textMuted}
             value={customName}
             onChangeText={setCustomName}
@@ -315,7 +329,7 @@ export default function DhikrScreen() {
           />
           <TextInput
             style={[styles.customInput, styles.customInputSmall]}
-            placeholder="Goal (0 for no goal)"
+            placeholder={t('goalNoGoal', language)}
             placeholderTextColor={Colors.textMuted}
             value={customGoal}
             onChangeText={setCustomGoal}
@@ -324,10 +338,10 @@ export default function DhikrScreen() {
           />
           <View style={styles.customActions}>
             <TouchableOpacity onPress={() => setShowCustomForm(false)}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{t('cancel', language)}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={handleAddCustom} style={styles.addBtn}>
-              <Text style={styles.addBtnText}>Add</Text>
+              <Text style={styles.addBtnText}>{t('add', language)}</Text>
             </TouchableOpacity>
           </View>
         </Card>
@@ -335,6 +349,7 @@ export default function DhikrScreen() {
 
       <View style={styles.bottomPadding} />
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -519,7 +534,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm + 2,
     fontSize: 14,
     color: Colors.textPrimary,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: Colors.divider,
     marginBottom: Spacing.md,
   },

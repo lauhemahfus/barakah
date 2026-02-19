@@ -11,8 +11,20 @@ const PRAYER_LABELS = {
   isha: 'Isha',
 };
 
+// Only the 5 obligatory prayers for "next prayer" logic
+const FIVE_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
 export function usePrayerTimes() {
   const { prayerTimes, calculatePrayerTimes } = useApp();
+  const [tick, setTick] = useState(0);
+
+  // Force re-compute every 30 seconds to keep current/next prayer fresh
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTick((t) => t + 1);
+    }, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Cache tomorrow's fajr time string to avoid creating new Date objects each render
   const tomorrowFajr = useMemo(() => {
@@ -42,16 +54,19 @@ export function usePrayerTimes() {
       { key: 'isha', time: prayerTimes.isha },
     ];
 
-    // Prayer times list
+    // Prayer times list (all including sunrise for display)
     const prayerTimesList = times.map((t) => ({
       key: t.key,
       label: PRAYER_LABELS[t.key],
       time: t.time,
     }));
 
-    // Current prayer
+    // For current/next prayer, only consider the 5 obligatory prayers
+    const fivePrayerTimes = times.filter((t) => FIVE_PRAYERS.includes(t.key));
+
+    // Current prayer (latest prayer whose time has passed)
     let current = null;
-    for (const t of times) {
+    for (const t of fivePrayerTimes) {
       if (now >= t.time) {
         current = t;
       }
@@ -60,9 +75,9 @@ export function usePrayerTimes() {
       ? { key: current.key, label: PRAYER_LABELS[current.key], time: current.time }
       : null;
 
-    // Next prayer
+    // Next prayer (next upcoming from the 5 prayers only)
     let nextPrayer = null;
-    for (const t of times) {
+    for (const t of fivePrayerTimes) {
       if (now < t.time) {
         nextPrayer = { key: t.key, label: PRAYER_LABELS[t.key], time: t.time };
         break;
@@ -75,7 +90,7 @@ export function usePrayerTimes() {
     }
 
     return { prayerTimesList, currentPrayer, nextPrayer };
-  }, [prayerTimes, tomorrowFajr]);
+  }, [prayerTimes, tomorrowFajr, tick]);
 
   return result;
 }

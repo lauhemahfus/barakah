@@ -6,6 +6,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useIsFocused } from '@react-navigation/native';
 import SegmentedControl from '../components/SegmentedControl';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
@@ -19,6 +20,7 @@ import {
   getQuranStats,
   getDhikrStats,
   getWeeklyHeatmapData,
+  getSalahStreak,
 } from '../db/queries';
 import {
   getToday,
@@ -28,16 +30,20 @@ import {
   subtractDays,
 } from '../utils/dateHelpers';
 import dayjs from 'dayjs';
-
-const PERIODS = ['Daily', 'Weekly', 'Monthly', 'Yearly'];
+import { useApp } from '../context/AppContext';
+import { t, toBanglaNum } from '../constants/i18n';
 
 export default function StatsScreen() {
+  const { language } = useApp();
+  const isFocused = useIsFocused();
+  const PERIODS = [t('daily', language), t('weekly', language), t('monthly', language), t('yearly', language)];
   const [period, setPeriod] = useState(0);
   const [salahStats, setSalahStats] = useState(null);
   const [rozaStats, setRozaStats] = useState(null);
   const [quranStats, setQuranStats] = useState(null);
   const [dhikrStats, setDhikrStats] = useState([]);
   const [heatmapData, setHeatmapData] = useState({ salah: [], dhikr: [] });
+  const [streak, setStreak] = useState({ current: 0, best: 0 });
   const [loading, setLoading] = useState(true);
 
   const getDateRange = useCallback(() => {
@@ -56,17 +62,19 @@ export default function StatsScreen() {
     try {
       const { start, end } = getDateRange();
 
-      const [salah, roza, quran, dhikr] = await Promise.all([
+      const [salah, roza, quran, dhikr, streakData] = await Promise.all([
         getSalahStats(start, end),
         getRozaStats(start, end),
         getQuranStats(start, end),
         getDhikrStats(start, end),
+        getSalahStreak(),
       ]);
 
       setSalahStats(salah);
       setRozaStats(roza);
       setQuranStats(quran);
       setDhikrStats(dhikr);
+      setStreak(streakData);
 
       // Load weekly heatmap data
       const weekStart = getStartOfWeek();
@@ -92,8 +100,10 @@ export default function StatsScreen() {
   }, [getDateRange]);
 
   useEffect(() => {
-    loadStats();
-  }, [loadStats]);
+    if (isFocused) {
+      loadStats();
+    }
+  }, [loadStats, isFocused]);
 
   const getDaysInPeriod = useCallback(() => {
     switch (period) {
@@ -131,21 +141,36 @@ export default function StatsScreen() {
       showsVerticalScrollIndicator={false}
     >
       {/* Weekly Heatmap — always visible at top */}
-      <Text style={styles.pageTitle}>Statistics</Text>
-      <Text style={styles.sectionTitle}>This Week</Text>
+      <Text style={styles.pageTitle}>{t('statistics', language)}</Text>
+      <Text style={styles.sectionTitle}>{t('thisWeek', language)}</Text>
       <Card>
         <WeeklyHeatmap
           data={heatmapData.salah}
           color={Colors.primary}
-          label="Salah (Fard prayers per day)"
+          label={t('salahFardPerDay', language)}
         />
         <View style={styles.heatmapDivider} />
         <WeeklyHeatmap
           data={heatmapData.dhikr}
           color={Colors.secondary}
-          label="Dhikr (Total count per day)"
+          label={t('dhikrTotalPerDay', language)}
         />
       </Card>
+
+      {/* Prayer Streak */}
+      <View style={styles.streakRow}>
+        <Card style={styles.streakCard}>
+          <MaterialCommunityIcons name="fire" size={24} color={Colors.accent} />
+          <Text style={styles.streakValue}>{language === 'bn' ? toBanglaNum(streak.current) : streak.current}</Text>
+          <Text style={styles.streakLabel}>{t('currentStreak', language)}</Text>
+        </Card>
+        <View style={styles.statGap} />
+        <Card style={styles.streakCard}>
+          <MaterialCommunityIcons name="trophy" size={24} color={Colors.secondary} />
+          <Text style={styles.streakValue}>{language === 'bn' ? toBanglaNum(streak.best) : streak.best}</Text>
+          <Text style={styles.streakLabel}>{t('bestStreak', language)}</Text>
+        </Card>
+      </View>
 
       {/* Period Tabs */}
       <SegmentedControl
@@ -158,27 +183,27 @@ export default function StatsScreen() {
       {/* Quick Stats */}
       <View style={styles.statRow}>
         <StatCard
-          title="Fard"
+          title={t('fard', language)}
           value={fardDone}
-          subtitle={`of ${totalPossibleFard}`}
+          subtitle={`${t('of', language)} ${totalPossibleFard}`}
           color={Colors.primary}
           icon={<MaterialCommunityIcons name="mosque" size={18} color={Colors.primary} />}
           style={styles.statCardItem}
         />
         <View style={styles.statGap} />
         <StatCard
-          title="Fasting"
+          title={t('fastingDays', language)}
           value={fastingDone}
-          subtitle={`of ${totalRozaDays} days`}
+          subtitle={`${t('of', language)} ${totalRozaDays} ${t('daysStreak', language)}`}
           color={Colors.accent}
           icon={<MaterialCommunityIcons name="food-apple-outline" size={18} color={Colors.accent} />}
           style={styles.statCardItem}
         />
         <View style={styles.statGap} />
         <StatCard
-          title="Dhikr"
+          title={t('dhikr', language)}
           value={totalDhikrCount}
-          subtitle="total"
+          subtitle={t('total', language)}
           color={Colors.secondary}
           icon={<MaterialCommunityIcons name="counter" size={18} color={Colors.secondary} />}
           style={styles.statCardItem}
@@ -186,101 +211,101 @@ export default function StatsScreen() {
       </View>
 
       {/* Salah Stats */}
-      <Text style={styles.sectionTitle}>Salah</Text>
+      <Text style={styles.sectionTitle}>{t('salah', language)}</Text>
       <Card>
         <ProgressBar
           progress={fardPercent}
-          label="Fard Prayers"
+          label={t('fardPrayers', language)}
           showPercent
           color={Colors.primary}
         />
         <View style={styles.spacer} />
         <ProgressBar
           progress={sunnahPercent}
-          label="Sunnah Prayers"
+          label={t('sunnahPrayers', language)}
           showPercent
           color={Colors.secondary}
         />
         <View style={styles.spacer} />
         <View style={styles.inlineStats}>
           <View style={styles.inlineStat}>
-            <Text style={styles.inlineValue}>{fardDone}</Text>
-            <Text style={styles.inlineLabel}>Fard Done</Text>
+            <Text style={styles.inlineValue}>{language === 'bn' ? toBanglaNum(fardDone) : fardDone}</Text>
+            <Text style={styles.inlineLabel}>{t('fardDone', language)}</Text>
           </View>
           <View style={styles.inlineStatDivider} />
           <View style={styles.inlineStat}>
-            <Text style={styles.inlineValue}>{sunnahDone}</Text>
-            <Text style={styles.inlineLabel}>Sunnah Done</Text>
+            <Text style={styles.inlineValue}>{language === 'bn' ? toBanglaNum(sunnahDone) : sunnahDone}</Text>
+            <Text style={styles.inlineLabel}>{t('sunnahDone', language)}</Text>
           </View>
           <View style={styles.inlineStatDivider} />
           <View style={styles.inlineStat}>
             <Text style={[styles.inlineValue, { color: Colors.error }]}>
-              {totalPossibleFard - fardDone}
+              {language === 'bn' ? toBanglaNum(totalPossibleFard - fardDone) : (totalPossibleFard - fardDone)}
             </Text>
-            <Text style={styles.inlineLabel}>Fard Missed</Text>
+            <Text style={styles.inlineLabel}>{t('fardMissed', language)}</Text>
           </View>
         </View>
       </Card>
 
       {/* Roza Stats */}
-      <Text style={styles.sectionTitle}>Roza (Fasting)</Text>
+      <Text style={styles.sectionTitle}>{t('rozaFasting', language)}</Text>
       <Card>
         <ProgressBar
           progress={rozaPercent}
-          label="Fasting Days"
+          label={t('fastingDays', language)}
           showPercent
           color={Colors.accent}
         />
         <View style={styles.spacer} />
         <View style={styles.inlineStats}>
           <View style={styles.inlineStat}>
-            <Text style={styles.inlineValue}>{fastingDone}</Text>
-            <Text style={styles.inlineLabel}>Fasting</Text>
+            <Text style={styles.inlineValue}>{language === 'bn' ? toBanglaNum(fastingDone) : fastingDone}</Text>
+            <Text style={styles.inlineLabel}>{t('fasting', language)}</Text>
           </View>
           <View style={styles.inlineStatDivider} />
           <View style={styles.inlineStat}>
-            <Text style={styles.inlineValue}>{rozaStats?.notFasting || 0}</Text>
-            <Text style={styles.inlineLabel}>Not Fasting</Text>
+            <Text style={styles.inlineValue}>{language === 'bn' ? toBanglaNum(rozaStats?.notFasting || 0) : (rozaStats?.notFasting || 0)}</Text>
+            <Text style={styles.inlineLabel}>{t('notFasting', language)}</Text>
           </View>
           <View style={styles.inlineStatDivider} />
           <View style={styles.inlineStat}>
-            <Text style={styles.inlineValue}>{rozaStats?.exempt || 0}</Text>
-            <Text style={styles.inlineLabel}>Exempt</Text>
+            <Text style={styles.inlineValue}>{language === 'bn' ? toBanglaNum(rozaStats?.exempt || 0) : (rozaStats?.exempt || 0)}</Text>
+            <Text style={styles.inlineLabel}>{t('exempt', language)}</Text>
           </View>
         </View>
       </Card>
 
       {/* Quran Stats */}
-      <Text style={styles.sectionTitle}>Quran</Text>
+      <Text style={styles.sectionTitle}>{t('quran', language)}</Text>
       <Card>
         <View style={styles.inlineStats}>
           <View style={styles.inlineStat}>
-            <Text style={[styles.inlineValue, { color: Colors.primary }]}>{quranDaysRead}</Text>
-            <Text style={styles.inlineLabel}>Days Read</Text>
+            <Text style={[styles.inlineValue, { color: Colors.primary }]}>{language === 'bn' ? toBanglaNum(quranDaysRead) : quranDaysRead}</Text>
+            <Text style={styles.inlineLabel}>{t('daysRead', language)}</Text>
           </View>
           <View style={styles.inlineStatDivider} />
           <View style={styles.inlineStat}>
-            <Text style={[styles.inlineValue, { color: Colors.secondary }]}>{quranEntries}</Text>
-            <Text style={styles.inlineLabel}>Entries Logged</Text>
+            <Text style={[styles.inlineValue, { color: Colors.secondary }]}>{language === 'bn' ? toBanglaNum(quranEntries) : quranEntries}</Text>
+            <Text style={styles.inlineLabel}>{t('entriesLogged', language)}</Text>
           </View>
         </View>
       </Card>
 
       {/* Dhikr Stats */}
-      <Text style={styles.sectionTitle}>Dhikr</Text>
+      <Text style={styles.sectionTitle}>{t('dhikr', language)}</Text>
       {dhikrStats.length === 0 ? (
         <Card>
-          <Text style={styles.emptyText}>No dhikr data for this period</Text>
+          <Text style={styles.emptyText}>{t('noDhikrData', language)}</Text>
         </Card>
       ) : (
         <Card>
           {dhikrStats.map((d, index) => (
             <View key={d.dhikr_name}>
               <View style={styles.dhikrStatRow}>
-                <Text style={styles.dhikrName}>{d.dhikr_name}</Text>
+                <Text style={styles.dhikrName}>{t(d.dhikr_name, language) || d.dhikr_name}</Text>
                 <View style={styles.dhikrNumbers}>
-                  <Text style={styles.dhikrCount}>{d.totalCount || 0}</Text>
-                  <Text style={styles.dhikrDays}>{d.daysActive || 0}d</Text>
+                  <Text style={styles.dhikrCount}>{language === 'bn' ? toBanglaNum(d.totalCount || 0) : (d.totalCount || 0)}</Text>
+                  <Text style={styles.dhikrDays}>{language === 'bn' ? toBanglaNum(d.daysActive || 0) : (d.daysActive || 0)}{t('dayShort', language)}</Text>
                 </View>
               </View>
               {index < dhikrStats.length - 1 && <View style={styles.divider} />}
@@ -312,6 +337,27 @@ const styles = StyleSheet.create({
   },
   segmented: {
     marginBottom: Spacing.lg,
+  },
+  streakRow: {
+    flexDirection: 'row',
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  streakCard: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: Spacing.lg,
+  },
+  streakValue: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    marginTop: Spacing.xs,
+  },
+  streakLabel: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    marginTop: 2,
   },
   heatmapDivider: {
     height: 1,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,74 +7,39 @@ import {
   RefreshControl,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useIsFocused } from '@react-navigation/native';
 import { useApp } from '../context/AppContext';
 import { usePrayerTimes, useCountdown } from '../hooks/usePrayerTimes';
 import Card from '../components/Card';
-import ProgressRing from '../components/ProgressRing';
 import { Colors, Spacing, BorderRadius } from '../constants/theme';
 import {
-  getToday,
   getHijriDate,
+  getHijriDateBangla,
   getGregorianDate,
+  getGregorianDateBangla,
   formatTimeFromDate,
   formatCountdown,
 } from '../utils/dateHelpers';
-import { getSalahForDate, getDhikrForDate, getQuranForDate } from '../db/queries';
+import { t, getPrayerName, getDuaOfTheDay } from '../constants/i18n';
 
 export default function HomeScreen() {
-  const { prayerTimes, location, refreshPrayerTimes, fetchLocation } = useApp();
+  const { prayerTimes, location, refreshPrayerTimes, fetchLocation, language } = useApp();
   const { currentPrayer, nextPrayer, prayerTimesList } = usePrayerTimes();
   const countdown = useCountdown(nextPrayer?.time);
-  const isFocused = useIsFocused();
 
   const [refreshing, setRefreshing] = useState(false);
-  const [summary, setSummary] = useState({
-    salahCount: 0,
-    dhikrTotal: 0,
-    quranEntries: 0,
-  });
-
-  const loadSummary = useCallback(async () => {
-    const today = getToday();
-    try {
-      const salah = await getSalahForDate(today);
-      const fardCount = salah.filter((s) => s.fard === 1).length;
-
-      const dhikr = await getDhikrForDate(today);
-      const totalDhikr = dhikr.reduce((sum, d) => sum + d.count, 0);
-
-      const quran = await getQuranForDate(today);
-
-      setSummary({
-        salahCount: fardCount,
-        dhikrTotal: totalDhikr,
-        quranEntries: quran.length,
-      });
-    } catch (e) {
-      console.warn('Failed to load summary:', e);
-    }
-  }, []);
-
-  // Auto-reload summary when screen comes into focus
-  useEffect(() => {
-    if (isFocused) {
-      loadSummary();
-    }
-  }, [isFocused, loadSummary]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await fetchLocation();
     refreshPrayerTimes();
-    await loadSummary();
     setRefreshing(false);
   }, []);
 
   const sunrise = prayerTimes?.sunrise;
   const sunset = prayerTimes?.maghrib;
 
-  const salahProgress = summary.salahCount / 5;
+  const lang = language || 'en';
+  const dua = getDuaOfTheDay();
 
   return (
     <ScrollView
@@ -92,9 +57,13 @@ export default function HomeScreen() {
     >
       {/* Greeting */}
       <View style={styles.greetingSection}>
-        <Text style={styles.salam}>Assalamu Alaikum</Text>
-        <Text style={styles.hijriDate}>{getHijriDate()}</Text>
-        <Text style={styles.gregorianDate}>{getGregorianDate()}</Text>
+        <Text style={styles.salam}>{t('assalamuAlaikum', lang)}</Text>
+        <Text style={styles.hijriDate}>
+          {lang === 'bn' ? getHijriDateBangla() : getHijriDate()}
+        </Text>
+        <Text style={styles.gregorianDate}>
+          {lang === 'bn' ? getGregorianDateBangla() : getGregorianDate()}
+        </Text>
       </View>
 
       {/* Next Prayer Card */}
@@ -102,14 +71,14 @@ export default function HomeScreen() {
         <View style={styles.prayerCardHeader}>
           <View style={{ flex: 1 }}>
             <Text style={styles.prayerLabel}>
-              {currentPrayer ? `Current: ${currentPrayer.label}` : 'Prayer Times'}
+              {currentPrayer ? `${t('current', lang)}: ${getPrayerName(currentPrayer.key, lang)}` : t('prayerTimes', lang)}
             </Text>
             <Text style={styles.nextPrayerName}>
-              {nextPrayer ? `Next: ${nextPrayer.label}` : ''}
+              {nextPrayer ? `${t('next', lang)}: ${nextPrayer.label === 'Fajr (Tomorrow)' ? t('fajrTomorrow', lang) : getPrayerName(nextPrayer.key, lang)}` : ''}
             </Text>
             {nextPrayer?.time && (
               <Text style={styles.nextPrayerTimeText}>
-                at {formatTimeFromDate(nextPrayer.time)}
+                {t('at', lang)} {formatTimeFromDate(nextPrayer.time)}
               </Text>
             )}
           </View>
@@ -124,50 +93,19 @@ export default function HomeScreen() {
         </View>
       </Card>
 
-      {/* Widget Cards Row - Fard, Dhikr, Quran */}
-      <View style={styles.widgetRow}>
-        <Card style={styles.widgetCard}>
-          <View style={styles.widgetInner}>
-            <ProgressRing
-              progress={salahProgress}
-              size={40}
-              strokeWidth={4}
-              color={Colors.primary}
-            >
-              <Text style={styles.widgetRingText}>{summary.salahCount}</Text>
-            </ProgressRing>
-            <View style={styles.widgetInfo}>
-              <Text style={styles.widgetLabel}>Fard</Text>
-              <Text style={styles.widgetValue}>{summary.salahCount}/5</Text>
-            </View>
-          </View>
-        </Card>
-        <Card style={styles.widgetCard}>
-          <View style={styles.widgetInner}>
-            <View style={[styles.widgetIconCircle, { backgroundColor: Colors.secondary + '15' }]}>
-              <MaterialCommunityIcons name="counter" size={18} color={Colors.secondary} />
-            </View>
-            <View style={styles.widgetInfo}>
-              <Text style={styles.widgetLabel}>Dhikr</Text>
-              <Text style={styles.widgetValue}>{summary.dhikrTotal}</Text>
-            </View>
-          </View>
-        </Card>
-        <Card style={styles.widgetCard}>
-          <View style={styles.widgetInner}>
-            <View style={[styles.widgetIconCircle, { backgroundColor: Colors.accent + '15' }]}>
-              <MaterialCommunityIcons name="book-open-variant" size={18} color={Colors.accent} />
-            </View>
-            <View style={styles.widgetInfo}>
-              <Text style={styles.widgetLabel}>Quran</Text>
-              <Text style={styles.widgetValue}>{summary.quranEntries}</Text>
-            </View>
-          </View>
-        </Card>
-      </View>
+      {/* Dua of the Day */}
+      <Text style={styles.sectionTitle}>{t('duaOfTheDay', lang)}</Text>
+      <Card style={styles.duaCard}>
+        <Text style={styles.duaArabic}>{dua.arabic}</Text>
+        <Text style={styles.duaPronunciation}>
+          {lang === 'bn' ? dua.pronunciation_bn : dua.pronunciation_en}
+        </Text>
+        <Text style={styles.duaTranslation}>{lang === 'bn' ? dua.bn : dua.en}</Text>
+        <Text style={styles.duaRef}>{dua.ref}</Text>
+      </Card>
 
       {/* Prayer Times - Single Line List */}
-      <Text style={styles.sectionTitle}>Prayer Times</Text>
+      <Text style={styles.sectionTitle}>{t('prayerTimes', lang)}</Text>
       <Card style={styles.prayerListCard}>
         {prayerTimesList
           .filter((p) => p.key !== 'sunrise')
@@ -183,7 +121,7 @@ export default function HomeScreen() {
                       color={isActive ? Colors.primary : Colors.textMuted}
                     />
                     <Text style={[styles.prayerRowName, isActive && styles.prayerRowNameActive]}>
-                      {prayer.label}
+                      {getPrayerName(prayer.key, lang)}
                     </Text>
                   </View>
                   <Text style={[styles.prayerRowTime, isActive && styles.prayerRowTimeActive]}>
@@ -200,12 +138,12 @@ export default function HomeScreen() {
       <View style={styles.sunRow}>
         <Card style={styles.sunCard}>
           <MaterialCommunityIcons name="weather-sunset-up" size={24} color={Colors.accent} />
-          <Text style={styles.sunLabel}>Sunrise</Text>
+          <Text style={styles.sunLabel}>{t('sunrise', lang)}</Text>
           <Text style={styles.sunTime}>{formatTimeFromDate(sunrise)}</Text>
         </Card>
         <Card style={styles.sunCard}>
           <MaterialCommunityIcons name="weather-sunset-down" size={24} color={Colors.accent} />
-          <Text style={styles.sunLabel}>Sunset</Text>
+          <Text style={styles.sunLabel}>{t('sunset', lang)}</Text>
           <Text style={styles.sunTime}>{formatTimeFromDate(sunset)}</Text>
         </Card>
       </View>
@@ -213,7 +151,7 @@ export default function HomeScreen() {
       {/* Location Info */}
       <View style={styles.locationRow}>
         <MaterialCommunityIcons name="map-marker-outline" size={14} color={Colors.textMuted} />
-        <Text style={styles.locationText}>{location?.name || 'Unknown location'}</Text>
+        <Text style={styles.locationText}>{location?.name || t('unknownLocation', lang)}</Text>
       </View>
 
       <View style={styles.bottomPadding} />
@@ -304,51 +242,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  // Widget Cards
-  widgetRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  widgetCard: {
-    flex: 1,
-    marginBottom: 0,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.sm,
-  },
-  widgetInner: {
-    alignItems: 'center',
-  },
-  widgetIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  widgetRingText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  widgetInfo: {
-    marginTop: Spacing.xs,
-    alignItems: 'center',
-  },
-  widgetLabel: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-  },
-  widgetValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    marginTop: 1,
-  },
-
   // Section title
   sectionTitle: {
     fontSize: 16,
@@ -356,6 +249,44 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     marginBottom: Spacing.md,
     marginTop: Spacing.sm,
+  },
+
+  // Dua of the Day
+  duaCard: {
+    marginBottom: Spacing.lg,
+    backgroundColor: Colors.primary + '08',
+    borderWidth: 1,
+    borderColor: Colors.primary + '20',
+  },
+  duaArabic: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: Colors.primary,
+    textAlign: 'center',
+    lineHeight: 34,
+    marginBottom: Spacing.sm,
+  },
+  duaPronunciation: {
+    fontSize: 13,
+    color: Colors.textPrimary,
+    textAlign: 'center',
+    lineHeight: 20,
+    fontStyle: 'italic',
+    marginBottom: Spacing.sm,
+    opacity: 0.8,
+  },
+  duaTranslation: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 22,
+    fontStyle: 'italic',
+    marginBottom: Spacing.sm,
+  },
+  duaRef: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    textAlign: 'center',
   },
 
   // Prayer List

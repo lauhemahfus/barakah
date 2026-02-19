@@ -1,11 +1,17 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
 let Notifications = null;
 
-try {
-  Notifications = require('expo-notifications');
-} catch (e) {
-  // Module not available
+// Skip loading expo-notifications entirely in Expo Go (unsupported since SDK 53)
+const isExpoGo = Constants.executionEnvironment === 'storeClient';
+
+if (!isExpoGo) {
+  try {
+    Notifications = require('expo-notifications');
+  } catch (e) {
+    // Module not available
+  }
 }
 
 // Configure notification handler - wrapped in try/catch for Expo Go compatibility
